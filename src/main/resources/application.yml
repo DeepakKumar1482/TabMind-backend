@@ -1,0 +1,9 @@
+spring:
+  application:
+    name: backend
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://localhost:27017/tabmind}
+
+server:
+  port: 8080
