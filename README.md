@@ -63,6 +63,12 @@ DELETE /api/pages/{id}
 
 `id`, `createdAt`/`capturedAt` are server-assigned — set explicitly in each controller's create method (client-supplied values are ignored, not just defaulted, since Lombok's `@AllArgsConstructor` used by Jackson during deserialization silently nulls out field-initializer defaults for any property missing from the request body).
 
+## Phase 2 — Local AI (no backend changes)
+
+TabMind's AI (summarization, embeddings, semantic search, auto-tags) runs **entirely on-device in the extension's dashboard** via Transformers.js — see `frontend/README.md` → Phase 2. Nothing in this repo changes: no new endpoints, no embedding storage server-side, no model calls. `Page.embedding` / `Page.summary` fields already existed in the `model/Page.java` schema from Phase 1 and are only ever written by the frontend directly to IndexedDB — this API doesn't touch them yet.
+
+This backend stays relevant only if/when cloud sync is added later (out of MVP scope) — at that point `Page.embedding`/`summary`/`tags` synced from a client would flow through the existing `PATCH /api/pages/{id}` endpoint, no schema change needed.
+
 ## Status
 
-Model/repository/controller layer implemented and smoke-tested end-to-end against a local MongoDB (workspace → session → bulk pages → fetch by session). Not yet done: service layer, auth, Note/Tag as separate collections (tags currently inline on Page), tests beyond context-load.
+Model/repository/controller layer implemented and smoke-tested end-to-end against a local MongoDB (workspace → session → bulk pages → fetch by session). Phase 2 (local AI) is a frontend-only phase — no backend work required, confirmed above. Not yet done: service layer, auth, Note/Tag as separate collections (tags currently inline on Page), tests beyond context-load.
