@@ -18,6 +18,14 @@ public class GeminiService {
     private static final String MODEL = "gemini-2.5-flash";
     private static final int MAX_CONTENT_CHARS = 8000;
 
+    // Coarse bucket for auto-workspace assignment (Phase 3). Kept separate
+    // from the free-text `tags` — tags are descriptive, category is a fixed
+    // small set so it's usable as a grouping key.
+    private static final List<String> CATEGORIES = List.of(
+            "Work", "Development", "Research", "Shopping", "Social Media",
+            "News", "Entertainment", "Finance", "Travel", "Reference", "Other"
+    );
+
     private final RestClient restClient;
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final String apiKey;
@@ -29,7 +37,7 @@ public class GeminiService {
                 .build();
     }
 
-    public record AiResult(String summary, List<String> tags) {}
+    public record AiResult(String summary, List<String> tags, String category) {}
 
     public AiResult process(String title, String content) {
         if (apiKey == null || apiKey.isBlank()) {
@@ -44,7 +52,8 @@ public class GeminiService {
         ObjectNode body = objectMapper.createObjectNode();
         ArrayNode parts = body.putArray("contents").addObject().putArray("parts");
         parts.addObject().put("text",
-                "Summarize this web page in 1-2 sentences and give up to 3 short topical tags.\n\n"
+                "Summarize this web page in 1-2 sentences, give up to 3 short topical tags, "
+                        + "and classify it into exactly one category from the given enum.\n\n"
                         + "Title: " + title + "\n\nContent:\n" + text);
 
         ObjectNode generationConfig = body.putObject("generationConfig");
@@ -78,7 +87,11 @@ public class GeminiService {
         for (JsonNode tag : parsed.path("tags")) {
             tags.add(tag.asText());
         }
-        return new AiResult(summary, tags);
+        String category = parsed.path("category").asText("Other");
+        if (!CATEGORIES.contains(category)) {
+            category = "Other";
+        }
+        return new AiResult(summary, tags, category);
     }
 
     private ObjectNode buildResponseSchema() {
@@ -89,7 +102,11 @@ public class GeminiService {
         ObjectNode tagsSchema = properties.putObject("tags");
         tagsSchema.put("type", "ARRAY");
         tagsSchema.putObject("items").put("type", "STRING");
-        schema.putArray("required").add("summary").add("tags");
+        ObjectNode categorySchema = properties.putObject("category");
+        categorySchema.put("type", "STRING");
+        ArrayNode categoryEnum = categorySchema.putArray("enum");
+        CATEGORIES.forEach(categoryEnum::add);
+        schema.putArray("required").add("summary").add("tags").add("category");
         return schema;
     }
 }
